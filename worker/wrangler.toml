@@ -1,0 +1,6 @@
+name = "feelens-proxy"
+main = "src/index.ts"
+compatibility_date = "2025-04-01"
+
+# No KV, no D1, no R2 bindings: the Worker is intentionally stateless.
+# Add a custom domain or routes block when deploying.
