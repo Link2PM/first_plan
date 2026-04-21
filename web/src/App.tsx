@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { db, type StoredCredential } from '@/storage/db';
 import { AddCredential } from '@/components/AddCredential';
 import { Dashboard } from '@/components/Dashboard';
+import { ProxySettings } from '@/components/ProxySettings';
 
 type Mode = 'loading' | 'empty' | 'ready';
 
@@ -9,6 +10,7 @@ export default function App() {
   const [mode, setMode] = useState<Mode>('loading');
   const [credential, setCredential] = useState<StoredCredential | null>(null);
   const [adding, setAdding] = useState(false);
+  const [showProxy, setShowProxy] = useState(false);
 
   async function refresh() {
     const all = await db.credentials.toArray();
@@ -48,9 +50,18 @@ export default function App() {
               </div>
             </div>
           </div>
-          {mode === 'ready' && credential && (
-            <div className="flex items-center gap-3 text-xs text-neutral-400">
+          <div className="flex items-center gap-3 text-xs text-neutral-400">
+            {mode === 'ready' && credential && (
               <span className="hidden sm:inline">已连接：{credential.label}</span>
+            )}
+            <button
+              className="btn-ghost text-xs"
+              onClick={() => setShowProxy(true)}
+              title="配置代理地址"
+            >
+              代理
+            </button>
+            {mode === 'ready' && credential && (
               <button
                 className="btn-ghost text-xs"
                 onClick={() => setAdding(true)}
@@ -58,8 +69,8 @@ export default function App() {
               >
                 重新连接
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </header>
 
@@ -94,6 +105,8 @@ export default function App() {
       <footer className="mt-16 border-t border-neutral-900 px-4 py-6 text-center text-xs text-neutral-600">
         所有 API Key 仅以 AES-GCM 密文形式存于本地浏览器 · 服务端仅作为无状态请求转发
       </footer>
+
+      {showProxy && <ProxySettings onClose={() => setShowProxy(false)} />}
     </div>
   );
 }

@@ -13,31 +13,56 @@
 ## 项目结构
 
 ```
-web/      Vite + React + TS 前端（dev server 自带 Binance 代理）
-worker/   Cloudflare Worker，生产环境的 /proxy/binance 转发层
+web/      Vite + React + TS 前端（可部署到 GitHub Pages）
+worker/   Cloudflare Worker，/proxy/binance 的无状态转发层
 ```
 
-## 快速开始
+## 在线试用（GitHub Pages 部署流程）
+
+本仓库的 `.github/workflows/deploy-pages.yml` 会在 push 时把前端自动发布到：
+
+```
+https://link2pm.github.io/first_plan/
+```
+
+**首次启用步骤**：
+1. 仓库 Settings → Pages → Source 选 `GitHub Actions`
+2. push 一次（或手动触发 `Deploy Pages` workflow）
+3. 等 Actions 跑完，访问上面的 URL
+
+## 部署 Cloudflare Worker 代理（必需）
+
+浏览器无法直接跨域调用 Binance 签名接口，需要一个无状态代理。
+
+**推荐：用仓库的 Actions 一键部署**
+1. 注册 Cloudflare 账号，拿到 API Token（权限：`Workers Scripts: Edit`）和 Account ID
+2. 仓库 Settings → Secrets → 添加：
+   - `CLOUDFLARE_API_TOKEN`
+   - `CLOUDFLARE_ACCOUNT_ID`
+3. 手动触发 `Deploy Worker` workflow
+4. 部署完成后，Worker 的 URL 形如 `https://feelens-proxy.<子域>.workers.dev`
+
+**或者本地部署**：
+```bash
+cd worker
+npm install
+npx wrangler login
+npx wrangler deploy
+```
+
+**拿到 Worker URL 后**：打开前端页面 → 右上角「代理」→ 粘贴 URL → 测试连通性 → 保存。
+
+## 本地开发
 
 ```bash
 cd web
 npm install
-npm run dev          # http://localhost:5173
+npm run dev     # http://localhost:5173 —— 已自动代理 Binance，无需额外配置
 ```
-
-打开后：
-1. 填入 Binance 的 **只读** API Key + Secret，再设一个本地主密码；
-2. 选一段时间（默认近 30 天）和几个交易对；
-3. 看见你贡献的 USD 手续费总额、按交易对/按日的分布、币种构成。
-
-## 部署
-
-- **前端**：`cd web && npm run build` → 把 `dist/` 丢到 Cloudflare Pages / Vercel / 任何静态托管。
-- **代理**：`cd worker && npm install && npx wrangler deploy`，前端把 `/proxy/binance/*` 改写到 Worker 域名即可。
 
 ## 路线图（demo 之后）
 
 - 接入 OKX / Bybit / Bitget
-- 合约 / 永续手续费
+- 合约 / 杠杆 / 期权手续费
 - 本地历史快照（看趋势）
 - 「同样金额放进 BTC 持有」对比

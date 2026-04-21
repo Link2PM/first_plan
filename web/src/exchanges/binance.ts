@@ -2,7 +2,7 @@
 // the secret because it only forwards already-signed URLs and the X-MBX-APIKEY
 // header. The proxy never receives the secret in any form.
 
-const BASE = '/proxy/binance';
+import { getProxyBase } from '@/lib/config';
 
 export interface BinanceTrade {
   symbol: string;
@@ -52,7 +52,7 @@ async function signedGet<T>(
   });
   const signature = await hmacSHA256Hex(apiSecret, query.toString());
   query.set('signature', signature);
-  const res = await fetch(`${BASE}${path}?${query.toString()}`, {
+  const res = await fetch(`${getProxyBase()}${path}?${query.toString()}`, {
     headers: { 'X-MBX-APIKEY': apiKey },
   });
   if (!res.ok) {
@@ -66,7 +66,8 @@ async function publicGet<T>(path: string, params: Record<string, string | number
   const qs = new URLSearchParams(
     Object.entries(params).map(([k, v]) => [k, String(v)]),
   ).toString();
-  const url = qs ? `${BASE}${path}?${qs}` : `${BASE}${path}`;
+  const base = getProxyBase();
+  const url = qs ? `${base}${path}?${qs}` : `${base}${path}`;
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Binance ${path} ${res.status}`);
   return (await res.json()) as T;
