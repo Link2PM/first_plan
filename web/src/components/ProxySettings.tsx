@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { getProxyBase, setProxyBase } from '@/lib/config';
+import { pingBinance } from '@/exchanges/binance';
 
 // Lets the user point the app at their own Cloudflare Worker. We never send
 // API keys here — only at request time — so entering a URL is low-risk, but
@@ -12,15 +13,11 @@ export function ProxySettings({ onClose }: { onClose: () => void }) {
   async function test() {
     setTesting(true);
     setStatus(null);
-    try {
-      const res = await fetch(`${value.replace(/\/$/, '')}/api/v3/ping`);
-      if (res.ok) setStatus('✓ 代理连通，Binance 可达');
-      else setStatus(`✗ 代理返回 ${res.status}`);
-    } catch (e) {
-      setStatus(`✗ 请求失败：${(e as Error).message}`);
-    } finally {
-      setTesting(false);
-    }
+    // Save first so pingBinance() uses the value we're testing.
+    setProxyBase(value);
+    const result = await pingBinance();
+    setStatus(result.ok ? `✓ ${result.detail}` : `✗ ${result.detail}`);
+    setTesting(false);
   }
 
   function save() {

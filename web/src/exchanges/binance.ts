@@ -39,6 +39,28 @@ async function hmacSHA256Hex(secret: string, message: string): Promise<string> {
     .join('');
 }
 
+async function handleError(res: Response, path: string): Promise<never> {
+  const body = await res.text();
+  // Binance errors come back as {"code": -1234, "msg": "..."}. A 5xx with an
+  // empty body almost always means the proxy couldn't reach Binance at all
+  // (geo-block, DNS, or the Worker isn't deployed).
+  let detail = body;
+  try {
+    const parsed = JSON.parse(body);
+    if (parsed.msg) detail = `${parsed.msg}${parsed.code ? ` (code ${parsed.code})` : ''}`;
+  } catch {
+    // not JSON — keep raw body
+  }
+  if (!detail.trim()) {
+    if (res.status >= 500) {
+      detail = '代理无法连接到 Binance。你的网络可能无法访问 api.binance.com —— 请在右上角「代理」里部署并配置 Cloudflare Worker。';
+    } else {
+      detail = '(无响应内容)';
+    }
+  }
+  throw new Error(`Binance ${path} ${res.status}: ${detail}`);
+}
+
 async function signedGet<T>(
   path: string,
   params: Record<string, string | number>,
@@ -52,13 +74,15 @@ async function signedGet<T>(
   });
   const signature = await hmacSHA256Hex(apiSecret, query.toString());
   query.set('signature', signature);
-  const res = await fetch(`${getProxyBase()}${path}?${query.toString()}`, {
-    headers: { 'X-MBX-APIKEY': apiKey },
-  });
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Binance ${path} ${res.status}: ${body}`);
+  let res: Response;
+  try {
+    res = await fetch(`${getProxyBase()}${path}?${query.toString()}`, {
+      headers: { 'X-MBX-APIKEY': apiKey },
+    });
+  } catch (e) {
+    throw new Error(`代理请求失败：${(e as Error).message}。请检查「代理」地址是否配置正确。`);
   }
+  if (!res.ok) await handleError(res, path);
   return (await res.json()) as T;
 }
 
@@ -68,9 +92,29 @@ async function publicGet<T>(path: string, params: Record<string, string | number
   ).toString();
   const base = getProxyBase();
   const url = qs ? `${base}${path}?${qs}` : `${base}${path}`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Binance ${path} ${res.status}`);
+  let res: Response;
+  try {
+    res = await fetch(url);
+  } catch (e) {
+    throw new Error(`代理请求失败：${(e as Error).message}`);
+  }
+  if (!res.ok) await handleError(res, path);
   return (await res.json()) as T;
+}
+
+// Hits Binance's public /api/v3/time through the configured proxy. Useful as a
+// quick health probe that touches the full network path without needing a key.
+export async function pingBinance(): Promise<{ ok: boolean; detail: string }> {
+  try {
+    const data = await publicGet<{ serverTime: number }>('/api/v3/time');
+    const skew = Math.abs(Date.now() - data.serverTime);
+    return {
+      ok: true,
+      detail: `代理可达 Binance，服务端时间差 ${skew}ms${skew > 10_000 ? '（⚠️ 时钟偏差过大，可能签名失败）' : ''}`,
+    };
+  } catch (e) {
+    return { ok: false, detail: (e as Error).message };
+  }
 }
 
 export async function getAccountInfo(apiKey: string, apiSecret: string): Promise<AccountInfo> {
